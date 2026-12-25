@@ -1,2 +1,111 @@
-<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="apple-touch-icon" href="9E804C22-26E9-4C8F-8262-E6B581AD6A75.png"><link rel="icon" type="image/png" href="9E804C22-26E9-4C8F-8262-E6B581AD6A75.png"><meta name="apple-mobile-web-app-title" content="ORICALE"><title>ORACLE</title><style>*{box-sizing:border-box}body{background:#030b13;color:#a9dce9;font:13px system-ui;margin:0}header,section{padding:16px;border:1px solid #214858;background:#07141e}h1{letter-spacing:8px;margin:0;color:#e4faff}h2{font-size:12px;letter-spacing:3px;color:#65dfff}main{display:grid;grid-template-columns:220px 1fr 280px;gap:8px;padding:8px}canvas{width:100%;height:420px;touch-action:none}button,textarea{background:#102b39;color:#aeeaff;border:1px solid #39758a;padding:12px;margin:4px;font:inherit}textarea{width:95%}a{color:#79dfff}#feed{max-height:420px;overflow:auto}pre{white-space:pre-wrap}p{border-bottom:1px solid #203b49;padding-bottom:8px}@media(max-width:800px){main{grid-template-columns:1fr}.earth{grid-row:1}canvas{height:350px}}</style><header><h1>ORACLE</h1>GLOBAL INTELLIGENCE SYSTEM / <span id="clock"></span></header><main><section><h2>TELEMETRY</h2><p id="count">Connecting USGS…</p><p id="iss">Connecting ISS…</p><button onclick="refresh()">Refresh</button><h2>WATCHTOWER</h2><p><a href="https://news.google.com/">Global news</a></p><p><a href="https://news.google.com/search?q=Fresno%20Reedley%20Visalia">Local news</a></p><p><a href="https://www.swpc.noaa.gov/">Space weather</a></p><p><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Cyber intelligence</a></p></section><section class="earth"><h2>EARTH OBSERVATION / LIVE FEEDS</h2><canvas id="cv"></canvas><button id="spin">Pause / rotate</button><button onclick="zoom=Math.min(2,zoom+.15)">Zoom +</button><button onclick="zoom=Math.max(.6,zoom-.15)">Zoom −</button><button onclick="high=!high;this.textContent=high?'High graphics':'Low graphics'">High graphics</button><p>Orange: earthquakes · White: ISS position · Orbit ring: decorative</p></section><section><h2>SEISMIC EVENT STREAM</h2><div id="feed"></div></section><section><h2>ORACLE AI</h2><button id="connect">Connect AI</button><p id="status"></p><textarea id="prompt" placeholder="Analyze current events"></textarea><button id="ask">Generate briefing</button><pre id="out"></pre></section></main><script>
-const $=x=>document.getElementById(x);let events=[],iss=null,land=[],angle=0,tilt=.2,zoom=1,auto=true,high=true;setInterval(()=>$('clock').textContent=new Date().toISOString().slice(11,19)+' UTC',1000);async function refresh(){try{let r=await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson');if(!r.ok)throw Error();events=(await r.json()).features;$('count').textContent=events.length+' earthquakes / 24h';$('feed').replaceChildren();for(let e of events.slice(0,60)){let p=document.createElement('p'),a=document.createElement('a');a.href=e.properties.url;a.textContent='M '+e.properties.mag+' | '+e.properties.place;p.append(a);$('feed').append(p)}}catch(e){$('count').textContent='USGS unavailable'}try{let r=await fetch('https://api.wheretheiss.at/v1/satellites/25544');if(!r.ok)throw Error();iss=await r.json();$('iss').textContent='ISS '+iss.latitude.toFixed(2)+'°, '+iss.longitude.toFixed(2)+'°'}catch(e){$('iss').textContent='ISS feed unavailable'}}refresh();setInterval(refresh,120000);fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json').then(r=>r.json()).then(t=>land=t.arcs.map(a=>{let x=0,y=0;return a.map(p=>{x+=p[0];y+=p[1];return [x*t.transform.scale[0]+t.transform.translate[0],y*t.transform.scale[1]+t.transform.translate[1]]})})).catch(()=>{});let c=$('cv'),g=c.getContext('2d');function draw(){let w=c.clientWidth,h=c.clientHeight,d=high?Math.min(devicePixelRatio,2):1;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(auto)angle+=.002;let R=Math.min(w,h)*.36*zoom,X=w/2,Y=h/2;function p(l,b){l=l*Math.PI/180+angle;b*=Math.PI/180;let x=Math.cos(b)*Math.sin(l),y=Math.sin(b),z=Math.cos(b)*Math.cos(l);return [X+R*x,Y-R*(y*Math.cos(tilt)-z*Math.sin(tilt)),z*Math.cos(tilt)+y*Math.sin(tilt)]}function line(a,col){g.beginPath();let prev=false;for(let q of a){let v=p(...q);if(v[2]>0){if(prev)g.lineTo(v[0],v[1]);else g.moveTo(v[0],v[1]);prev=true}else prev=false}g.strokeStyle=col;g.stroke()}let grad=g.createRadialGradient(X-R*.3,Y-R*.4,0,X,Y,R);grad.addColorStop(0,'#1c526b');grad.addColorStop(1,'#031421');g.beginPath();g.arc(X,Y,R,0,7);g.fillStyle=grad;g.fill();g.strokeStyle='#67dcff';g.stroke();for(let b=-75;b<=75;b+=15)line(Array.from({length:121},(_,i)=>[i*3-180,b]),'#214b60');for(let l=-180;l<180;l+=15)line(Array.from({length:61},(_,i)=>[l,i*3-90]),'#214b60');for(let a of land)line(a,'#73d8e4');for(let e of events){let v=p(...e.geometry.coordinates);if(v[2]>0){g.fillStyle='#ff9755';g.beginPath();g.arc(v[0],v[1],2,0,7);g.fill()}}if(iss){let v=p(iss.longitude,iss.latitude);if(v[2]>0){g.fillStyle='white';g.fillRect(v[0]-3,v[1]-3,6,6)}}g.beginPath();g.ellipse(X,Y,R*1.25,R*.38,-.4,0,7);g.strokeStyle='#387c99';g.stroke();requestAnimationFrame(draw)}draw();let drag=null;c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId);auto=false};c.onpointermove=e=>{if(drag){angle+=(e.clientX-drag[0])*.01;tilt=Math.max(-1.4,Math.min(1.4,tilt+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY]}};c.onpointerup=c.onpointercancel=()=>drag=null;$('spin').onclick=()=>auto=!auto;function status(){$('status').textContent=sessionStorage.getItem('oracle-key')?'AI connected':'AI disconnected'}status();$('connect').onclick=async()=>{let v=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join(''),h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)),ch=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');sessionStorage.setItem('oracle-verifier',v);let u=new URL('https://openrouter.ai/auth');u.searchParams.set('callback_url',location.origin+location.pathname);u.searchParams.set('code_challenge',ch);u.searchParams.set('code_challenge_method','S256');location.href=u.href};(async()=>{let u=new URL(location.href),code=u.searchParams.get('code');if(!code)return;u.searchParams.delete('code');history.replaceState(null,'',u.href);try{let r=await fetch('https://openrouter.ai/api/v1/auth/keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,code_verifier:sessionStorage.getItem('oracle-verifier'),code_challenge_method:'S256'})}),j=await r.json();if(!r.ok||!j.key)throw Error('Authorization failed');sessionStorage.setItem('oracle-key',j.key);status()}catch(e){$('status').textContent=e.message}})();$('ask').onclick=async()=>{let k=sessionStorage.getItem('oracle-key');if(!k){$('out').textContent='Connect AI first';return}$('out').textContent='Analyzing…';try{let r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'Content-Type':'application/json'},body:JSON.stringify({model:'openrouter/free',messages:[{role:'system',content:'Analyze only supplied live data. Cite sources and distinguish uncertainty. No live news access.'},{role:'user',content:$('prompt').value+' USGS: '+JSON.stringify(events.slice(0,25).map(e=>e.properties))+' ISS: '+JSON.stringify(iss)}]})}),j=await r.json();if(!r.ok)throw Error(j.error?.message||r.status);$('out').textContent=j.choices?.[0]?.message?.content||'No response'}catch(e){$('out').textContent=e.message}};</script></html>
+<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="apple-touch-icon" href="9E804C22-26E9-4C8F-8262-E6B581AD6A75.png"><link rel="icon" type="image/png" href="9E804C22-26E9-4C8F-8262-E6B581AD6A75.png"><meta name="apple-mobile-web-app-title" content="ORICALE"><title>ORICALE</title><meta name="referrer" content="no-referrer"><style>*{box-sizing:border-box}body{background:#030b13;color:#a9dce9;font:13px system-ui;margin:0}header,section{padding:16px;border:1px solid #214858;background:#07141e}h1{letter-spacing:8px;margin:0;color:#e4faff}h2{font-size:12px;letter-spacing:3px;color:#65dfff}main{display:grid;grid-template-columns:220px 1fr 280px;gap:8px;padding:8px}canvas{width:100%;height:420px;touch-action:none}button,textarea{background:#102b39;color:#aeeaff;border:1px solid #39758a;padding:12px;margin:4px;font:inherit}textarea{width:95%}a{color:#79dfff}#feed{max-height:420px;overflow:auto}pre{white-space:pre-wrap}p{border-bottom:1px solid #203b49;padding-bottom:8px}@media(max-width:800px){main{grid-template-columns:1fr}.earth{grid-row:1}canvas{height:350px}}</style><header><h1>ORACLE</h1>GLOBAL INTELLIGENCE SYSTEM / <span id="clock"></span></header><main><section><h2>TELEMETRY</h2><p id="count">Connecting USGS…</p><p id="iss">Connecting ISS…</p><button onclick="refresh()">Refresh</button><h2>WATCHTOWER</h2><p><a href="https://news.google.com/">Global news</a></p><p><a href="https://news.google.com/search?q=Fresno%20Reedley%20Visalia">Local news</a></p><p><a href="https://www.swpc.noaa.gov/">Space weather</a></p><p><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Cyber intelligence</a></p></section><section class="earth"><h2>EARTH OBSERVATION / LIVE FEEDS</h2><canvas id="cv"></canvas><button id="spin">Pause / rotate</button><button onclick="zoom=Math.min(2,zoom+.15)">Zoom +</button><button onclick="zoom=Math.max(.6,zoom-.15)">Zoom −</button><button onclick="high=!high;this.textContent=high?'High graphics':'Low graphics'">High graphics</button><p>Orange: earthquakes · White: ISS position · Orbit ring: decorative</p></section><section><h2>SEISMIC EVENT STREAM</h2><div id="feed"></div></section><section><h2>ORACLE AI</h2><button id="connect">Connect AI</button><p id="status" role="status"></p><textarea id="prompt" aria-label="Briefing question" maxlength="2000" placeholder="Ask about the earthquake and ISS feeds"></textarea><button id="ask">Generate briefing</button><pre id="out" role="status" aria-live="polite"></pre></section></main><script>
+const $=x=>document.getElementById(x);let usgsReady=false,issReady=false,events=[],iss=null,land=[],angle=0,tilt=.2,zoom=1,auto=true,high=true;setInterval(()=>$('clock').textContent=new Date().toISOString().slice(11,19)+' UTC',1000);async function refresh(){try{let r=await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson');if(!r.ok)throw Error();events=(await r.json()).features;if(!Array.isArray(events))throw Error();usgsReady=true;$('count').textContent=events.length+' earthquakes / 24h';$('feed').replaceChildren();for(let e of events.slice(0,60)){let p=document.createElement('p'),a=document.createElement('a');try{const link=new URL(e.properties.url);if(link.protocol==='https:'&&link.hostname==='earthquake.usgs.gov')a.href=link.href}catch{}a.textContent='M '+e.properties.mag+' | '+e.properties.place;p.append(a);$('feed').append(p)}}catch(e){usgsReady=false;events=[];$('feed').replaceChildren();$('count').textContent='USGS unavailable'}try{let r=await fetch('https://api.wheretheiss.at/v1/satellites/25544');if(!r.ok)throw Error();iss=await r.json();if(!Number.isFinite(iss?.latitude)||!Number.isFinite(iss?.longitude))throw Error();issReady=true;$('iss').textContent='ISS '+iss.latitude.toFixed(2)+'°, '+iss.longitude.toFixed(2)+'°'}catch(e){issReady=false;iss=null;$('iss').textContent='ISS feed unavailable'}}refresh();setInterval(refresh,120000);fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json').then(r=>r.json()).then(t=>land=t.arcs.map(a=>{let x=0,y=0;return a.map(p=>{x+=p[0];y+=p[1];return [x*t.transform.scale[0]+t.transform.translate[0],y*t.transform.scale[1]+t.transform.translate[1]]})})).catch(()=>{});let c=$('cv'),g=c.getContext('2d');function draw(){let w=c.clientWidth,h=c.clientHeight,d=high?Math.min(devicePixelRatio,2):1;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(auto)angle+=.002;let R=Math.min(w,h)*.36*zoom,X=w/2,Y=h/2;function p(l,b){l=l*Math.PI/180+angle;b*=Math.PI/180;let x=Math.cos(b)*Math.sin(l),y=Math.sin(b),z=Math.cos(b)*Math.cos(l);return [X+R*x,Y-R*(y*Math.cos(tilt)-z*Math.sin(tilt)),z*Math.cos(tilt)+y*Math.sin(tilt)]}function line(a,col){g.beginPath();let prev=false;for(let q of a){let v=p(...q);if(v[2]>0){if(prev)g.lineTo(v[0],v[1]);else g.moveTo(v[0],v[1]);prev=true}else prev=false}g.strokeStyle=col;g.stroke()}let grad=g.createRadialGradient(X-R*.3,Y-R*.4,0,X,Y,R);grad.addColorStop(0,'#1c526b');grad.addColorStop(1,'#031421');g.beginPath();g.arc(X,Y,R,0,7);g.fillStyle=grad;g.fill();g.strokeStyle='#67dcff';g.stroke();for(let b=-75;b<=75;b+=15)line(Array.from({length:121},(_,i)=>[i*3-180,b]),'#214b60');for(let l=-180;l<180;l+=15)line(Array.from({length:61},(_,i)=>[l,i*3-90]),'#214b60');for(let a of land)line(a,'#73d8e4');for(let e of events){let v=p(...e.geometry.coordinates);if(v[2]>0){g.fillStyle='#ff9755';g.beginPath();g.arc(v[0],v[1],2,0,7);g.fill()}}if(iss){let v=p(iss.longitude,iss.latitude);if(v[2]>0){g.fillStyle='white';g.fillRect(v[0]-3,v[1]-3,6,6)}}g.beginPath();g.ellipse(X,Y,R*1.25,R*.38,-.4,0,7);g.strokeStyle='#387c99';g.stroke();requestAnimationFrame(draw)}draw();let drag=null;c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId);auto=false};c.onpointermove=e=>{if(drag){angle+=(e.clientX-drag[0])*.01;tilt=Math.max(-1.4,Math.min(1.4,tilt+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY]}};c.onpointerup=c.onpointercancel=()=>drag=null;$('spin').onclick=()=>auto=!auto;
+const OPENROUTER='https://openrouter.ai';
+const aiKey='oracle-key', aiVerifier='oracle-verifier', aiState='oracle-state';
+const connect=$('connect'), ask=$('ask'), out=$('out');
+function getSession(name){try{return sessionStorage.getItem(name)}catch{return null}}
+function clearSession(name){try{sessionStorage.removeItem(name)}catch{}}
+function setStatus(message){
+  $('status').textContent=message || (getSession(aiKey)?'AI connected · free models only':'AI disconnected');
+}
+function randomToken(){
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function postOpenRouter(path,body,key,timeoutMs){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+    const headers={'Content-Type':'application/json'};
+    if(key) headers.Authorization='Bearer '+key;
+    const response=await fetch(OPENROUTER+path,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal,redirect:'error',referrerPolicy:'no-referrer'});
+    const data=await response.json().catch(error=>{if(error?.name==='AbortError')throw error;return null});
+    return {response,data};
+  }finally{clearTimeout(timer)}
+}
+setStatus();
+connect.onclick=async()=>{
+  connect.disabled=true;
+  let navigating=false;
+  try{
+    if(!globalThis.crypto?.subtle){
+      setStatus('Open ORICALE over HTTPS to connect AI.');
+      return;
+    }
+    const verifier=randomToken(), state=randomToken();
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+    const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    sessionStorage.setItem(aiVerifier,verifier);
+    sessionStorage.setItem(aiState,state);
+    const url=new URL('/auth',OPENROUTER);
+    url.searchParams.set('callback_url',location.origin+location.pathname);
+    url.searchParams.set('code_challenge',challenge);
+    url.searchParams.set('code_challenge_method','S256');
+    url.searchParams.set('state',state);
+    location.href=url.href;
+    navigating=true;
+  }catch{
+    clearSession(aiVerifier);clearSession(aiState);
+    setStatus('Could not start the connection. Allow site storage and try Connect AI again.');
+  }finally{if(!navigating)connect.disabled=false}
+};
+async function finishConnect(){
+  const url=new URL(location.href);
+  const code=url.searchParams.get('code'), callbackError=url.searchParams.get('error');
+  if(!code&&!callbackError)return;
+  const returnedState=url.searchParams.get('state'), expectedState=getSession(aiState), verifier=getSession(aiVerifier);
+  for(const field of ['code','state','error','error_description'])url.searchParams.delete(field);
+  history.replaceState(null,'',url.href);
+  clearSession(aiState);clearSession(aiVerifier);
+  if(callbackError){setStatus('Connection was canceled or denied. Choose Connect AI to try again.');return}
+  if(!verifier||!expectedState||returnedState!==expectedState){
+    setStatus('Connection could not be verified. Start again with Connect AI in this tab.');
+    return;
+  }
+  connect.disabled=true;ask.disabled=true;
+  setStatus('Finishing the OpenRouter connection…');
+  try{
+    const {response,data}=await postOpenRouter('/api/v1/auth/keys',{code,code_verifier:verifier,code_challenge_method:'S256'},null,20000);
+    if(!response.ok || typeof data?.key!=='string' || !data.key)throw Error('exchange');
+    sessionStorage.setItem(aiKey,data.key);
+    setStatus();
+  }catch{
+    setStatus('Could not finish connecting to OpenRouter. Choose Connect AI and try again.');
+  }finally{connect.disabled=false;ask.disabled=false}
+}
+void finishConnect();
+function briefingError(status){
+  if(status===401||status===403)return 'OpenRouter rejected the connection. Choose Connect AI and try again.';
+  if(status===402)return 'OpenRouter declined the free request because of an account or key limit. No paid fallback was used.';
+  if(status===429)return 'OpenRouter’s free request limit was reached or the service is busy. Try again later.';
+  if([502,503,504].includes(status))return 'No free model responded. Try again later; no paid fallback was used.';
+  return 'OpenRouter could not generate a briefing'+(status?' (HTTP '+status+')':'')+'. Try again.';
+}
+let asking=false;
+ask.onclick=async()=>{
+  if(asking)return;
+  const key=getSession(aiKey);
+  if(!key){out.textContent='Choose Connect AI first, then return here to generate a briefing.';return}
+  asking=true;ask.disabled=true;out.textContent='Generating briefing…';
+  try{
+    const prompt=$('prompt').value.trim().slice(0,2000)||'Summarize the observations below. Note any missing feeds.';
+    const earthquakes=events.slice(0,25).map(e=>({magnitude:e.properties.mag,place:e.properties.place,time:e.properties.time,url:e.properties.url}));
+    const {response,data}=await postOpenRouter('/api/v1/chat/completions',{
+      model:'openrouter/free',
+      messages:[
+        {role:'system',content:'Analyze only supplied USGS earthquake and ISS position data. Clearly state which sources were provided and distinguish missing data from a report of no events. Do not claim live news access.'},
+        {role:'user',content:prompt+'\nUSGS: '+JSON.stringify(usgsReady?earthquakes:null)+'\nISS: '+JSON.stringify(issReady?iss:null)}
+      ]
+    },key,45000);
+    if(!response.ok||data?.error){
+      const status=response.ok?Number(data.error.code)||0:response.status;
+      if(status===401){clearSession(aiKey);setStatus()}
+      out.textContent=briefingError(status);
+      return;
+    }
+    const content=data?.choices?.[0]?.message?.content;
+    out.textContent=typeof content==='string'&&content.trim()?content.trim():'The free model returned no briefing. Try again.';
+  }catch(e){
+    out.textContent=e?.name==='AbortError'?'OpenRouter took too long to respond. Try again.':'Could not reach OpenRouter. Check your connection and try again.';
+  }finally{asking=false;ask.disabled=false}
+};
+</script></html>
